@@ -12,6 +12,13 @@
       * **Volume:** every muscle's weighted weekly sets against its landmarks (MV, MEV, MAV, MRV).
       * **Priorities:** rank muscles S to F; each is checked against the range its tier calls for, with one-tap suggestions for whatever is short.
       * **Fatigue:** session size, junk-volume risk and training frequency.
+  * **Progress:** with Hevy Pro connected, Setsmith syncs your workout history and shows how training is going against the plan:
+      * **Overview:** this week against the routine, what stands out (stalled or declining lifts, skipped exercises, priority muscles short of their plan, fatigue, records, comebacks), weekly sets per muscle as a heat map, a year of consistency, and body weight.
+      * **Muscles:** actual weekly hard sets against the plan and the tier's target, and where the planned sets went: a missed day, a skipped exercise, or fewer or easier sets.
+      * **Exercises:** estimated 1RM (adjusted for RPE) over time, records, rep maxes and every session.
+      * **History:** every workout, grouped by week.
+      * **Back into the plan:** insights offer one-tap changes (move a skipped exercise first, swap a stalled one) as a draft to review, and the builder shows each exercise's last session and each muscle's actual sets.
+      * Claude reads a summary of it too, in the app and through the connector.
   * **Hevy exercise library:** Hevy's 451 built-in exercises plus your own custom exercises once you connect Hevy, each with curated muscle weightings you can override to match how an exercise feels for you.
   * **Push to Hevy:** push a routine as a Hevy folder with one routine per day, including rep ranges, rest and notes. Pushing again updates the same routines in place.
   * **Claude connector:** use Setsmith from claude.ai or the Claude apps on your own Claude plan. Claude reads your routine and its analysis and drafts changes; the draft appears live in Setsmith, and applies when you agree in the chat or tap Apply.

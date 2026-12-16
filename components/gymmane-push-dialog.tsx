@@ -1,5 +1,6 @@
 "use client";
 
+import { withPushedVersion } from "@/lib/routine-versions";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -71,8 +72,8 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 	const useBridge = Boolean(user && bridge);
 
 	const remember = (done: GymManeExport) => {
-		const updated = { ...routine, gymmane: done.link };
-		setRoutine((r) => ({ ...r, gymmane: done.link }));
+		const updated = withPushedVersion({ ...routine, gymmane: done.link }, "gymmane");
+		setRoutine((r) => ({ ...r, gymmane: done.link, versions: updated.versions }));
 		// Signed-in users get the link saved, so every device archives the same days.
 		if (user) {
 			saveRoutineToFirebase(user.uid, updated).catch((error) => console.error("Failed to save GymMane link:", error));

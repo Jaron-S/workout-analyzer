@@ -155,7 +155,7 @@ export function RoutineBuilder({ routine, onRoutineChange, baseRoutine, suggesti
 				</div>
 			</div>
 
-			<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDayDragEnd}>
+			<DndContext id="days" sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDayDragEnd}>
 				<SortableContext items={routine.days.map((d) => d.id)} strategy={verticalListSortingStrategy}>
 					<div className="space-y-3">
 						{routine.days.map((day) => (
@@ -330,7 +330,7 @@ function DayCard({
 					Add an exercise
 				</button>
 			) : (
-				<DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+				<DndContext id={`day-${day.id}`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
 					<SortableContext items={day.exercises.map((_, i) => `${day.id}:${i}`)} strategy={verticalListSortingStrategy}>
 						<ul className="mt-1 space-y-1.5">
 							{day.exercises.map((routineEx, i) => {

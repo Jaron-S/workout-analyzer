@@ -29,6 +29,7 @@ import type {
 	WorkoutDay,
 } from "../types";
 import { calculateMuscleVolumes, getVolumeZone } from "../volume-calculator";
+import { describeExerciseProgress, describeMuscleProgress, describeTraining, type ProgressSummary } from "../progress/summary";
 
 export interface CoachContext {
 	exercises: Exercise[];
@@ -37,6 +38,8 @@ export interface CoachContext {
 	priorities: Partial<Record<PriorityTier, string[]>>;
 	/** The user's favourites and exercises to avoid. */
 	preferences?: ExercisePreferences;
+	/** What the user's logged workouts show, from Progress. */
+	progress?: ProgressSummary | null;
 }
 
 export interface ToolOutcome {
@@ -309,6 +312,27 @@ export const COACH_TOOLS = [
 		description: "The current draft routine: day ids, and each day's exercises by 0-based index.",
 		schema: z.object({}),
 		run: (_input, routine, ctx) => ({ routine, result: describeRoutine(routine, ctx) }),
+	}),
+	defineTool({
+		name: "training_summary",
+		description:
+			"What the user's logged workouts (synced from Hevy) show: consistency against the routine, this week, what stands out (stalls, skipped exercises, under-trained priorities, fatigue, records), planned vs actual weekly sets per muscle, each routine exercise's strength trend and last session, and body weight. Use it before changing a routine because of how training has gone.",
+		schema: z.object({}),
+		run: (_input, routine, ctx) => ({ routine, result: describeTraining(ctx.progress) }),
+	}),
+	defineTool({
+		name: "exercise_progress",
+		description:
+			"One logged exercise's history: best and recent estimated 1RM (or reps), trend with its evidence, the last session's sets, each session's best, and rep records. Finds by name words or id.",
+		schema: z.object({ exercise: z.string().min(1).describe('Name words or id, e.g. "bench press".') }),
+		run: (input, routine, ctx) => ({ routine, result: describeExerciseProgress(ctx.progress, input.exercise) }),
+	}),
+	defineTool({
+		name: "muscle_progress",
+		description:
+			"One muscle's actual weekly hard sets against the plan and its tier target, which planned exercises fell short and why (day missed, exercise skipped, fewer or easier sets), its sets per week over the last 16 weeks, and its strength trend.",
+		schema: z.object({ muscle: z.enum(ALL_MUSCLES) }),
+		run: (input, routine, ctx) => ({ routine, result: describeMuscleProgress(ctx.progress, input.muscle) }),
 	}),
 	defineTool({
 		name: "analyze_routine",

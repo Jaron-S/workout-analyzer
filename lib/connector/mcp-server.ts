@@ -5,6 +5,7 @@ import { APP_MODEL } from "../coach/agent";
 import { analyzeRoutine, coachToolSchemas, describePreferences, describeRoutine, runCoachTool, type CoachContext } from "../coach/tools";
 import { buildCatalog } from "../exercise-catalog";
 import { diffRoutine } from "../routine-diff";
+import type { ProgressSummary } from "../progress/summary";
 import type { ExercisePreferences, MuscleOverrides, PriorityTier, Routine, TrainingDefaults } from "../types";
 
 // The Setsmith connector for claude.ai and the Claude apps. Claude edits a
@@ -23,6 +24,7 @@ export interface ConnectorStore {
 	trainingDefaults(): Promise<TrainingDefaults>;
 	muscleOverrides(): Promise<MuscleOverrides>;
 	exercisePreferences(): Promise<ExercisePreferences>;
+	progressSummary(): Promise<ProgressSummary | null>;
 	saveExercisePreferences(preferences: ExercisePreferences): Promise<void>;
 	draft(): Promise<ClaudeDraft | null>;
 	saveDraft(draft: ClaudeDraft): Promise<void>;
@@ -37,7 +39,7 @@ const INSTRUCTIONS = `Setsmith is the user's hypertrophy training planner. You c
 ${APP_MODEL}
 
 How to work:
-- Start with get_routine to see the routine open in Setsmith, the user's settings, and any changes already waiting.
+- Start with get_routine to see the routine open in Setsmith, the user's settings, and any changes already waiting. When the question is about how training is going, or a change should follow from it, read training_summary too.
 - Edits apply to the routine open in Setsmith. To work on another saved routine, use list_routines then switch_routine; to start a new one, create_routine. Both open that routine in the app too. Only switch or create when the user asks or clearly wants a separate routine, and apply or discard waiting changes first.
 - Find exercise ids with search_exercises; never guess one. Leave reps and rest at the user's defaults unless an exercise genuinely needs different ones.
 - Edits collect in a draft. Make the changes you recommend, then run analyze_routine and adjust if volume or session fatigue is off for the user's priorities.
@@ -45,7 +47,15 @@ How to work:
 - discard_changes throws the draft away; undo_last_change reverses the last applied change.
 - Exercises only in the user's Hevy account (custom exercises) show by id; leave them as they are.`;
 
-const READ_ONLY = new Set(["search_exercises", "analyze_routine", "exercise_rankings", "exercise_details"]);
+const READ_ONLY = new Set([
+	"search_exercises",
+	"analyze_routine",
+	"exercise_rankings",
+	"exercise_details",
+	"training_summary",
+	"exercise_progress",
+	"muscle_progress",
+]);
 
 const text = (t: string, isError = false): CallToolResult => ({ content: [{ type: "text", text: t }], ...(isError ? { isError: true } : {}) });
 
@@ -143,17 +153,18 @@ export function createSetsmithServer(store: ConnectorStore): Server {
 }
 
 async function loadContext(store: ConnectorStore) {
-	const [routine, draft, priorities, defaults, overrides, preferences] = await Promise.all([
+	const [routine, draft, priorities, defaults, overrides, preferences, progress] = await Promise.all([
 		store.currentRoutine(),
 		store.draft(),
 		store.priorities(),
 		store.trainingDefaults(),
 		store.muscleOverrides(),
 		store.exercisePreferences(),
+		store.progressSummary(),
 	]);
 	const exercises = buildCatalog(overrides);
 	const byId = new Map(exercises.map((e) => [e.id, e]));
-	const ctx: CoachContext = { exercises, getExercise: (id) => byId.get(id), defaults, priorities, preferences };
+	const ctx: CoachContext = { exercises, getExercise: (id) => byId.get(id), defaults, priorities, preferences, progress };
 	// A draft for another routine is stale: the user has switched routines since.
 	const liveDraft = draft && routine && draft.routineId === routine.id ? draft : null;
 	return { routine, draft: liveDraft, ctx };

@@ -72,6 +72,8 @@ export function VolumeBar({
 	landmarks,
 	tone,
 	target,
+	marker,
+	markerLabel,
 	className,
 }: {
 	sets: number;
@@ -79,9 +81,12 @@ export function VolumeBar({
 	tone: Tone;
 	/** Highlight a different target range (e.g. a tier's goal) instead of MEV to MAV. */
 	target?: [number, number];
+	/** A second value marked with a tick: the plan, or what was actually done. */
+	marker?: number;
+	markerLabel?: string;
 	className?: string;
 }) {
-	const max = Math.max(landmarks.mrv * 1.15, sets * 1.05);
+	const max = Math.max(landmarks.mrv * 1.15, sets * 1.05, (marker ?? 0) * 1.05);
 	const pct = (n: number) => `${Math.min(100, (n / max) * 100)}%`;
 	const [bandMin, bandMax] = target ?? [landmarks.mev, landmarks.mav_max];
 	const t = TONE_CLASSES[tone];
@@ -112,11 +117,18 @@ export function VolumeBar({
 					<div className={cn("absolute inset-0", t.glass)} />
 				</div>
 			)}
+			{marker !== undefined && marker > 0 && (
+				<div
+					className="absolute -inset-y-px w-[3px] -translate-x-1/2 rounded-full bg-foreground shadow-[0_0_0_1.5px_var(--card)]"
+					style={{ left: pct(marker) }}
+					title={markerLabel}
+				/>
+			)}
 		</div>
 	);
 }
 
-export function VolumeLegend({ className }: { className?: string }) {
+export function VolumeLegend({ className, actual }: { className?: string; actual?: boolean }) {
 	return (
 		<div className={cn("flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground", className)}>
 			<span className="inline-flex items-center gap-1.5">
@@ -131,6 +143,12 @@ export function VolumeLegend({ className }: { className?: string }) {
 				<span className="h-3 w-px bg-foreground/40" />
 				Maintenance (MV) / limit (MRV)
 			</span>
+			{actual && (
+				<span className="inline-flex items-center gap-1.5">
+					<span className="h-3 w-[3px] rounded-full bg-foreground" />
+					Actually doing (last 4 weeks)
+				</span>
+			)}
 		</div>
 	);
 }

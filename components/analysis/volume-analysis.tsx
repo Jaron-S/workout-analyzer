@@ -7,9 +7,11 @@ import volumeLandmarks from "@/data/volume-landmarks.json";
 import { usePersistedState } from "@/hooks/use-persisted-state";
 import { TIER_ORDER, ZONES } from "@/lib/design";
 import { tierOf } from "@/lib/priority-analysis";
+import { useProgress } from "@/lib/progress-context";
 import type { MuscleVolume, PriorityTier, VolumeLandmarks } from "@/lib/types";
 import { getVolumeZone } from "@/lib/volume-calculator";
 import { useCallback, useMemo } from "react";
+import { averageMuscles } from "@/lib/progress/volume";
 
 const LANDMARKS = volumeLandmarks as VolumeLandmarks;
 
@@ -23,6 +25,13 @@ type SortOption = "volume-high" | "volume-low" | "alphabetical" | "priority";
 const SORT_STORAGE_KEY = "volumeSortOption";
 
 export function VolumeAnalysis({ muscleVolumes, priorities, onMuscleHover }: VolumeAnalysisProps) {
+	// What the logged workouts actually delivered lately, shown against the plan.
+	const { model } = useProgress();
+	const actual = useMemo(() => {
+		if (!model || model.adherence.windowWeeks.length === 0) return null;
+		const window = new Set(model.adherence.windowWeeks);
+		return averageMuscles(model.weeks.filter((w) => window.has(w.week)));
+	}, [model]);
 	const save = useCallback((value: SortOption) => {
 		try {
 			window.localStorage.setItem(SORT_STORAGE_KEY, JSON.stringify(value));
@@ -82,7 +91,7 @@ export function VolumeAnalysis({ muscleVolumes, priorities, onMuscleHover }: Vol
 				</Select>
 			</div>
 
-			<VolumeLegend />
+			<VolumeLegend actual={Boolean(actual)} />
 
 			<ul className="space-y-4">
 				{rows.map((mv) => {
@@ -104,7 +113,13 @@ export function VolumeAnalysis({ muscleVolumes, priorities, onMuscleHover }: Vol
 									<span className="ml-1 text-xs font-normal text-muted-foreground">sets</span>
 								</span>
 							</div>
-							<VolumeBar sets={mv.totalSets} landmarks={LANDMARKS[mv.muscle]} tone={ZONES[zone].tone} />
+							<VolumeBar
+								sets={mv.totalSets}
+								landmarks={LANDMARKS[mv.muscle]}
+								tone={ZONES[zone].tone}
+								marker={actual ? (actual[mv.muscle] ?? 0) : undefined}
+								markerLabel={actual ? `Actually doing ${(actual[mv.muscle] ?? 0).toFixed(1)} sets a week lately` : undefined}
+							/>
 						</li>
 					);
 				})}
