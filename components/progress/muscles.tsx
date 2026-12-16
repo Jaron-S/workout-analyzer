@@ -2,6 +2,7 @@
 
 import { BackButton, formatScore, Section, Segmented, Stat, TrendBadge } from "@/components/progress/bits";
 import { orderedMuscles } from "@/components/progress/charts/muscle-heatmap";
+import { MuscleSnapshot } from "@/components/progress/muscle-snapshot";
 import { WeeklyVolumeChart } from "@/components/progress/charts/weekly-volume-chart";
 import { TierBadge, VolumeBar, ZoneBadge } from "@/components/status";
 import volumeLandmarks from "@/data/volume-landmarks.json";
@@ -38,6 +39,8 @@ export function MusclesList({ model, priorities, go }: Props) {
 	const window = model.adherence.windowWeeks.length;
 
 	return (
+		<div className="space-y-4">
+		<MuscleSnapshot model={model} priorities={priorities} muscles={muscles} go={go} />
 		<Section
 			title="Muscles"
 			subtitle={`Average hard sets a week over your last ${window} training week${window === 1 ? "" : "s"}, against your plan and each muscle's target`}
@@ -84,6 +87,7 @@ export function MusclesList({ model, priorities, go }: Props) {
 				})}
 			</ul>
 		</Section>
+		</div>
 	);
 }
 
