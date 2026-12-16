@@ -100,7 +100,11 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 	const router = useRouter();
 
 	const [view, setView] = useState<View>("builder");
-	const { nav, go } = useAppNav();
+	// Progress is home once Hevy is connected; the key lives in the browser, so
+	// the server and the first client render can't know yet.
+	const hydrated = useHydrated();
+	const { nav, go, explicit } = useAppNav(hydrated && hevyClient && !sharedCode ? "progress" : "plan");
+	const navPending = !hydrated && !explicit && !sharedCode;
 	const progressMode = nav.mode === "progress";
 	const [showAuth, setShowAuth] = useState(false);
 	const [showSavedRoutines, setShowSavedRoutines] = useState(false);
@@ -204,7 +208,6 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 		"Add your Hevy API key in Settings to push routines, or switch pushing to GymMane."
 	);
 	// The push setting comes from localStorage, so the label waits for hydration to avoid a mismatch.
-	const hydrated = useHydrated();
 	const pushLabel = hydrated && pushTarget === "gymmane" ? "Push to GymMane" : "Push to Hevy";
 
 	const addExercise = (dayId: string, exerciseId: string, sets = 3) => {
@@ -356,7 +359,9 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 				)}
 			</header>
 
-			{progressMode ? (
+			{navPending ? (
+				<main className="w-full flex-1 bg-surface" />
+			) : progressMode ? (
 				<main className="w-full min-w-0 flex-1 bg-surface p-3 pb-28 sm:p-5 md:min-h-0 md:overflow-y-auto md:pb-8 lg:p-8">
 					<ProgressView
 						nav={nav}
@@ -404,9 +409,9 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 
 			<nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
 				<div className="grid h-16 grid-cols-4">
-					<NavItem label="Builder" icon={Dumbbell} active={!progressMode && view === "builder"} onClick={() => showPlan("builder")} />
-					<NavItem label="Analysis" icon={BarChart3} active={!progressMode && view === "analysis"} onClick={() => showPlan("analysis")} />
-					<NavItem label="Progress" icon={LineChart} active={progressMode} onClick={() => go({ mode: "progress" })} />
+					<NavItem label="Progress" icon={LineChart} active={!navPending && progressMode} onClick={() => go({ mode: "progress" })} />
+					<NavItem label="Builder" icon={Dumbbell} active={!navPending && !progressMode && view === "builder"} onClick={() => showPlan("builder")} />
+					<NavItem label="Analysis" icon={BarChart3} active={!navPending && !progressMode && view === "analysis"} onClick={() => showPlan("analysis")} />
 					<NavItem label="Claude" icon={Sparkles} active={showCoach} onClick={askClaude} badge={Boolean(coach.draft)} />
 				</div>
 			</nav>
@@ -480,7 +485,7 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 function ModeSwitch({ mode, onChange, className }: { mode: "plan" | "progress"; onChange: (mode: "plan" | "progress") => void; className?: string }) {
 	return (
 		<div className={cn("rounded-lg bg-muted p-0.5", className)} role="tablist" aria-label="Mode">
-			{(["plan", "progress"] as const).map((m) => (
+			{(["progress", "plan"] as const).map((m) => (
 				<button
 					key={m}
 					type="button"
