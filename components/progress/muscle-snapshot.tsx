@@ -78,6 +78,9 @@ export function MuscleSnapshot({ model, priorities, muscles, go }: Props) {
 		.filter((m) => (actual[m] ?? 0) > 0 || (planned.get(m) ?? 0) > 0)
 		.map((m) => ({ muscle: m, actual: Math.round((actual[m] ?? 0) * 10) / 10, plan: Math.round((planned.get(m) ?? 0) * 10) / 10 }));
 
+	// Without a routine there's nothing to compare with; say so rather than draw a dot.
+	const hasPlan = radar.some((d) => d.plan > 0);
+
 	const shown = active;
 	const shownSets = shown ? (actual[shown] ?? 0) : 0;
 	const shownTier = shown ? tierOf(priorities, shown) : undefined;
@@ -164,16 +167,6 @@ export function MuscleSnapshot({ model, priorities, muscles, go }: Props) {
 									tickCount={4}
 								/>
 								<Radar
-									name="Plan"
-									dataKey="plan"
-									stroke="var(--foreground)"
-									strokeOpacity={0.55}
-									strokeDasharray="4 3"
-									strokeWidth={1.5}
-									fill="none"
-									isAnimationActive={false}
-								/>
-								<Radar
 									name="Actual"
 									dataKey="actual"
 									stroke="var(--primary)"
@@ -183,6 +176,18 @@ export function MuscleSnapshot({ model, priorities, muscles, go }: Props) {
 									dot={{ r: 2.5, fill: "var(--primary)", strokeWidth: 0 }}
 									isAnimationActive={false}
 								/>
+								{hasPlan && (
+									<Radar
+										name="Plan"
+										dataKey="plan"
+										stroke="var(--foreground)"
+										strokeOpacity={0.75}
+										strokeDasharray="5 3"
+										strokeWidth={1.75}
+										fill="none"
+										isAnimationActive={false}
+									/>
+								)}
 								<Tooltip
 									content={({ active: on, payload }) => {
 										const d = on && (payload?.[0]?.payload as (typeof radar)[number] | undefined);
@@ -191,7 +196,7 @@ export function MuscleSnapshot({ model, priorities, muscles, go }: Props) {
 											<div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-md">
 												<div className="font-medium">{d.muscle}</div>
 												<div className="tabular">
-													{d.actual} sets <span className="text-muted-foreground">· plan {d.plan}</span>
+													{d.actual} sets{hasPlan && <span className="text-muted-foreground"> · plan {d.plan}</span>}
 												</div>
 											</div>
 										);
@@ -205,10 +210,14 @@ export function MuscleSnapshot({ model, priorities, muscles, go }: Props) {
 							<span className="h-2.5 w-4 rounded-sm border-2 border-primary bg-primary/25" />
 							Actual
 						</span>
-						<span className="inline-flex items-center gap-1.5">
-							<span className="h-0 w-4 border-t-[1.5px] border-dashed border-foreground/60" />
-							Plan
-						</span>
+						{hasPlan ? (
+							<span className="inline-flex items-center gap-1.5">
+								<span className="h-0 w-4 border-t-2 border-dashed border-foreground/75" />
+								Plan
+							</span>
+						) : (
+							<span>No routine to compare with yet. Build or import one in Plan to see it here.</span>
+						)}
 					</div>
 				</div>
 			</div>
