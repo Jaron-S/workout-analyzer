@@ -9,6 +9,7 @@ import { ExerciseRankingsDialog } from "@/components/exercise-rankings-dialog";
 import { GymManePushDialog } from "@/components/gymmane-push-dialog";
 import { HevyPushDialog } from "@/components/hevy-push-dialog";
 import { PrioritySettings } from "@/components/priority-settings";
+import { ProgressView } from "@/components/progress/progress-view";
 import { ImportDialog } from "@/components/import-dialog";
 import { RoutineBuilder } from "@/components/routine-builder";
 import { SavedRoutinesModal } from "@/components/saved-routines-modal";
@@ -34,6 +35,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAppNav } from "@/hooks/use-app-nav";
 import { useAutoSave, type SaveStatus } from "@/hooks/use-auto-save";
 import { useClaudeSync } from "@/hooks/use-claude-sync";
 import { useCoach } from "@/hooks/use-coach";
@@ -44,6 +46,9 @@ import { deleteSettingFromFirebase } from "@/lib/firebase-storage";
 import { useExercises } from "@/lib/exercise-context";
 import { useHevy } from "@/lib/hevy-context";
 import { analyzePriorities } from "@/lib/priority-analysis";
+import { ProgressProvider } from "@/lib/progress-context";
+import type { ActionResult } from "@/lib/progress/actions";
+import type { ProgressSummary } from "@/lib/progress/summary";
 import { useSettings } from "@/lib/settings-context";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { decodeRoutine } from "@/lib/share";
@@ -59,6 +64,7 @@ import {
 	Command,
 	Dumbbell,
 	FolderOpen,
+	LineChart,
 	ListOrdered,
 	Loader2,
 	LogOut,
@@ -70,7 +76,7 @@ import {
 	User,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 const DEFAULT_ROUTINE: Routine = {
@@ -94,6 +100,8 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 	const router = useRouter();
 
 	const [view, setView] = useState<View>("builder");
+	const { nav, go } = useAppNav();
+	const progressMode = nav.mode === "progress";
 	const [showAuth, setShowAuth] = useState(false);
 	const [showSavedRoutines, setShowSavedRoutines] = useState(false);
 	const [showSettings, setShowSettings] = useState(false);
@@ -114,7 +122,8 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 		loadPriorities
 	);
 
-	const coachState = useCoach({ routine, setRoutine, priorities });
+	const progressSummary = useRef<ProgressSummary | null>(null);
+	const coachState = useCoach({ routine, setRoutine, priorities, getProgress: () => progressSummary.current });
 	useClaudeSync(user, routine, setRoutine, coachState);
 	// A draft from Claude in claude.ai is also removed from the account once
 	// it's applied or discarded here, so the chat knows it's been handled.
@@ -218,11 +227,28 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 
 	const isEmpty = shownRoutine.days.every((d) => d.exercises.length === 0);
 
+	/** A routine change suggested in Progress, opened in the builder for review. */
+	const proposeFromProgress = (result: ActionResult) => {
+		if (coach.draft) {
+			toast("Apply or discard the changes waiting first");
+			return;
+		}
+		coach.proposeDraft(result.routine, result.changes);
+		go({ mode: "plan", muscle: null, exercise: null });
+		setView("builder");
+	};
+	const showPlan = (next: View) => {
+		setView(next);
+		if (progressMode) go({ mode: "plan", muscle: null, exercise: null });
+	};
+
 	return (
+		<ProgressProvider routine={routine} priorities={priorities} onSummary={(s) => (progressSummary.current = s)}>
 		<div className="flex min-h-dvh flex-col md:h-dvh">
 			<header className="sticky top-0 z-30 border-b bg-background/80 backdrop-blur-xl">
 				<div className="mx-auto flex h-14 max-w-[1600px] items-center gap-2 px-3 sm:px-5 md:h-16">
 					<Wordmark className="text-lg md:text-xl" />
+					<ModeSwitch mode={nav.mode} onChange={(mode) => (mode === "plan" ? showPlan(view) : go({ mode }))} className="ml-3 hidden md:flex" />
 					<SaveIndicator status={user ? save.status : "idle"} onRetry={save.retry} className="ml-2 hidden md:flex" />
 					<div className="ml-auto flex items-center gap-1.5 sm:gap-2">
 						<Button
@@ -313,7 +339,8 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 						<div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm sm:px-5">
 							<span className="flex items-center gap-2">
 								<Sparkles className="h-4 w-4 text-brand-text" />
-								Previewing {coach.pendingChanges.length} change{coach.pendingChanges.length === 1 ? "" : "s"} from Claude
+								Previewing {coach.pendingChanges.length} change{coach.pendingChanges.length === 1 ? "" : "s"}{" "}
+								{coach.draftSource === "insight" ? `from Progress: ${coach.pendingChanges[0]}` : "from Claude"}
 							</span>
 							<div className="flex gap-2">
 								<Button size="sm" variant="ghost" onClick={coach.discard}>
@@ -329,6 +356,18 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 				)}
 			</header>
 
+			{progressMode ? (
+				<main className="w-full min-w-0 flex-1 bg-surface p-3 pb-28 sm:p-5 md:min-h-0 md:overflow-y-auto md:pb-8 lg:p-8">
+					<ProgressView
+						nav={nav}
+						go={go}
+						routine={routine}
+						priorities={priorities}
+						onDraft={proposeFromProgress}
+						onConnect={() => setShowSettings(true)}
+					/>
+				</main>
+			) : (
 			<main className="mx-auto grid w-full max-w-[1600px] flex-1 md:min-h-0 md:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
 				<section
 					className={cn(
@@ -361,11 +400,13 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 					/>
 				</section>
 			</main>
+			)}
 
 			<nav className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-				<div className="grid h-16 grid-cols-3">
-					<NavItem label="Builder" icon={Dumbbell} active={view === "builder"} onClick={() => setView("builder")} />
-					<NavItem label="Analysis" icon={BarChart3} active={view === "analysis"} onClick={() => setView("analysis")} />
+				<div className="grid h-16 grid-cols-4">
+					<NavItem label="Builder" icon={Dumbbell} active={!progressMode && view === "builder"} onClick={() => showPlan("builder")} />
+					<NavItem label="Analysis" icon={BarChart3} active={!progressMode && view === "analysis"} onClick={() => showPlan("analysis")} />
+					<NavItem label="Progress" icon={LineChart} active={progressMode} onClick={() => go({ mode: "progress" })} />
 					<NavItem label="Claude" icon={Sparkles} active={showCoach} onClick={askClaude} badge={Boolean(coach.draft)} />
 				</div>
 			</nav>
@@ -431,6 +472,29 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 					</AlertDialogFooter>
 				</AlertDialogContent>
 			</AlertDialog>
+		</div>
+		</ProgressProvider>
+	);
+}
+
+function ModeSwitch({ mode, onChange, className }: { mode: "plan" | "progress"; onChange: (mode: "plan" | "progress") => void; className?: string }) {
+	return (
+		<div className={cn("rounded-lg bg-muted p-0.5", className)} role="tablist" aria-label="Mode">
+			{(["plan", "progress"] as const).map((m) => (
+				<button
+					key={m}
+					type="button"
+					role="tab"
+					aria-selected={mode === m}
+					onClick={() => onChange(m)}
+					className={cn(
+						"rounded-md px-3 py-1 text-sm font-medium transition-colors",
+						mode === m ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+					)}
+				>
+					{m === "plan" ? "Plan" : "Progress"}
+				</button>
+			))}
 		</div>
 	);
 }

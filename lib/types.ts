@@ -91,12 +91,22 @@ export interface GymManeLink {
   pushedAt: string
 }
 
+/** The routine as it was pushed: each push starts a training block. */
+export interface RoutineVersion {
+  pushedAt: string
+  target: "hevy" | "gymmane"
+  name: string
+  days: WorkoutDay[]
+}
+
 export interface Routine {
   id: string
   name: string
   days: WorkoutDay[]
   hevy?: HevyLink
   gymmane?: GymManeLink
+  /** Snapshots from each push, oldest first. */
+  versions?: RoutineVersion[]
 }
 
 export type WeightUnit = "lb" | "kg"

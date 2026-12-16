@@ -1,4 +1,5 @@
 import { SETTINGS, type ClaudeDraft, type ClaudeUndo } from "../claude-sync";
+import { PROGRESS_SUMMARY_SETTING, type ProgressSummary } from "../progress/summary";
 import { DEFAULT_TRAINING_DEFAULTS } from "../training-defaults";
 import type { ExercisePreferences, MuscleOverrides, PriorityTier, Routine, TrainingDefaults } from "../types";
 import { Firestore, type Session } from "./firebase-rest";
@@ -79,6 +80,8 @@ export class UserStore {
 	async exercisePreferences(): Promise<ExercisePreferences> {
 		return (await this.setting<ExercisePreferences>("exercisePreferences")) ?? {};
 	}
+
+	progressSummary = () => this.setting<ProgressSummary>(PROGRESS_SUMMARY_SETTING);
 
 	saveExercisePreferences = (preferences: ExercisePreferences) => this.saveSetting("exercisePreferences", preferences);
 

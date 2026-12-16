@@ -1,5 +1,6 @@
 "use client";
 
+import { withPushedVersion } from "@/lib/routine-versions";
 import { ExerciseLibraryModal } from "@/components/exercise-library-modal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,9 @@ export function HevyPushDialog({ open, onOpenChange, routine, setRoutine }: Hevy
 		};
 		try {
 			const result = await pushRoutine(client, routine, getExercise, defaults, saveLink);
+			latest = withPushedVersion(latest, "hevy");
+			const versions = latest.versions;
+			setRoutine((r) => ({ ...r, versions }));
 			setStep({ kind: "done", result });
 		} catch (e) {
 			setStep({ kind: "error", message: errorMessage(e) });

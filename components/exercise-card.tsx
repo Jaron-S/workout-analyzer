@@ -16,6 +16,9 @@ import { useExercises } from "@/lib/exercise-context";
 import type { ExerciseChange } from "@/lib/routine-diff";
 import type { Exercise, RoutineExercise } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { lastSetsLine, TrendBadge } from "@/components/progress/bits";
+import { useProgress } from "@/lib/progress-context";
+import { shortDate } from "@/lib/progress/weeks";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowLeftRight, Ban, GripVertical, Heart, Info, Minus, MoreHorizontal, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
@@ -105,6 +108,7 @@ export function ExerciseCard({ id, exercise, routineExercise, change, onChange, 
 					<ExerciseTargetsPopover exercise={exercise} routineExercise={routineExercise} onChange={onChange} />
 					<span className="hidden min-w-0 shrink-[999] truncate @sm:inline">· {musclesLine(exercise)}</span>
 				</div>
+				<LastTime exerciseId={exercise.id} />
 				{(exercise.customWeightings || exercise.legacy || exercise.estimatedWeightings || preference === "avoid") && (
 					<p className="mt-0.5 flex gap-2 text-[11px]">
 						{preference === "avoid" && <span className="text-status-under">You avoid this</span>}
@@ -209,5 +213,21 @@ export function GhostExercise({ exercise, sets }: { exercise?: Exercise; sets: n
 				<p className="text-xs text-status-under">Removed · {sets} sets</p>
 			</div>
 		</li>
+	);
+}
+
+/** The last time this exercise was logged, and where its strength is heading. */
+function LastTime({ exerciseId }: { exerciseId: string }) {
+	const { model, unit } = useProgress();
+	const p = model?.exercises.get(exerciseId);
+	if (!p || p.sessions.length === 0) return null;
+	const last = p.sessions[p.sessions.length - 1];
+	return (
+		<p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+			<span className="tabular min-w-0 truncate" title={`${shortDate(last.date, model!.today)}: ${lastSetsLine(p, unit)}`}>
+				Last: {lastSetsLine(p, unit)}
+			</span>
+			{p.trend.tag !== "steady" && p.trend.tag !== "new" && <TrendBadge trend={p.trend} compact className="shrink-0" />}
+		</p>
 	);
 }

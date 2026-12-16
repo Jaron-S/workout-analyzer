@@ -56,6 +56,57 @@ export interface HevyRoutine {
 	exercises: (HevyRoutineExercise & { title: string })[];
 }
 
+export interface HevyWorkoutSet {
+	index: number;
+	type: HevySetType;
+	weight_kg: number | null;
+	reps: number | null;
+	distance_meters: number | null;
+	duration_seconds: number | null;
+	rpe: number | null;
+	custom_metric: number | null;
+}
+
+export interface HevyWorkoutExercise {
+	index: number;
+	title: string;
+	notes: string | null;
+	exercise_template_id: string;
+	superset_id: number | null;
+	sets: HevyWorkoutSet[];
+}
+
+export interface HevyWorkout {
+	id: string;
+	title: string;
+	routine_id: string | null;
+	description: string | null;
+	start_time: string;
+	end_time: string;
+	updated_at: string;
+	created_at: string;
+	exercises: HevyWorkoutExercise[];
+}
+
+export type HevyWorkoutEvent =
+	| { type: "updated"; workout: HevyWorkout }
+	| { type: "deleted"; id: string; deleted_at?: string };
+
+export interface HevyBodyMeasurement {
+	id: number;
+	date: string;
+	weight_kg?: number | null;
+	fat_percent?: number | null;
+	created_at?: string;
+}
+
+/** One page of a paged Hevy list. */
+export interface HevyPage<T> {
+	page: number;
+	pageCount: number;
+	items: T[];
+}
+
 export interface HevyRoutineInput {
 	title: string;
 	notes: string | null;
@@ -114,6 +165,14 @@ export function createHevyClient(apiKey: string, fetchImpl: typeof fetch = fetch
 			items.push(...((body[key] as T[]) ?? []));
 			if (page >= ((body.page_count as number) ?? 1)) return items;
 		}
+	}
+
+	async function getPage<T>(path: string, key: string, page: number, pageSize: number, query = ""): Promise<HevyPage<T>> {
+		const body = await request<Record<string, unknown>>(
+			"GET",
+			`${path}?page=${page}&pageSize=${pageSize}${query}`
+		);
+		return { page, pageCount: (body.page_count as number) ?? 1, items: (body[key] as T[]) ?? [] };
 	}
 
 	return {
@@ -185,6 +244,25 @@ export function createHevyClient(apiKey: string, fetchImpl: typeof fetch = fetch
 				throw error;
 			}
 		},
+
+		getWorkoutCount: async () =>
+			(await request<{ workout_count: number }>("GET", "/v1/workouts/count")).workout_count,
+
+		/** Newest first; Hevy allows at most 10 a page. */
+		getWorkoutsPage: (page: number) => getPage<HevyWorkout>("/v1/workouts", "workouts", page, 10),
+
+		/** Workouts updated or deleted since a moment, oldest change first. */
+		getWorkoutEventsPage: (since: string, page: number) =>
+			getPage<HevyWorkoutEvent>(
+				"/v1/workouts/events",
+				"events",
+				page,
+				10,
+				`&since=${encodeURIComponent(since)}`
+			),
+
+		getBodyMeasurementsPage: (page: number) =>
+			getPage<HevyBodyMeasurement>("/v1/body_measurements", "body_measurements", page, 10),
 
 		createCustomExercise: (exercise: HevyCustomExerciseInput) =>
 			request<{ id: string | number }>("POST", "/v1/exercise_templates", { exercise }),

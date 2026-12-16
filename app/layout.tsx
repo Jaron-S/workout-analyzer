@@ -4,6 +4,7 @@ import { AuthProvider } from "@/lib/auth-context";
 import { ExerciseProvider } from "@/lib/exercise-context";
 import { HevyProvider } from "@/lib/hevy-context";
 import { SettingsProvider } from "@/lib/settings-context";
+import { TrainingLogProvider } from "@/lib/training-log-context";
 import { GeistMono } from "geist/font/mono";
 import { GeistSans } from "geist/font/sans";
 import type { Metadata, Viewport } from "next";
@@ -50,10 +51,12 @@ export default function RootLayout({
 						<SettingsProvider>
 							<HevyProvider>
 								<ExerciseProvider>
-									<Suspense fallback={null}>
-										{children}
-										<Toaster />
-									</Suspense>
+									<TrainingLogProvider>
+										<Suspense fallback={null}>
+											{children}
+											<Toaster />
+										</Suspense>
+									</TrainingLogProvider>
 								</ExerciseProvider>
 							</HevyProvider>
 						</SettingsProvider>

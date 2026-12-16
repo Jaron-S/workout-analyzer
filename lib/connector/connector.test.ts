@@ -32,6 +32,7 @@ function memoryStore(initial: Routine | null = routine()) {
 		trainingDefaults: async () => DEFAULT_TRAINING_DEFAULTS,
 		muscleOverrides: async () => ({}),
 		exercisePreferences: async () => state.preferences,
+		progressSummary: async () => null,
 		saveExercisePreferences: async (p) => void (state.preferences = structuredClone(p)),
 		draft: async () => state.draft,
 		saveDraft: async (d) => void (state.draft = structuredClone(d)),
@@ -62,7 +63,7 @@ describe("Setsmith MCP server", () => {
 		expect(names).toEqual(
 			[
 				"add_day", "add_exercise", "analyze_routine", "apply_changes", "create_routine", "discard_changes", "exercise_details",
-				"exercise_rankings", "get_routine", "set_exercise_preference",
+				"exercise_rankings", "get_routine", "set_exercise_preference", "training_summary", "exercise_progress", "muscle_progress",
 				"list_routines", "move_exercise", "remove_day", "remove_exercise", "search_exercises", "set_routine_name",
 				"switch_routine", "undo_last_change", "update_day", "update_exercise",
 			].sort()

@@ -2,6 +2,7 @@
 
 import { createCoachClient, runCoachTurn } from "@/lib/coach/agent";
 import type { CoachContext } from "@/lib/coach/tools";
+import type { ProgressSummary } from "@/lib/progress/summary";
 import { useExercises } from "@/lib/exercise-context";
 import { useSettings } from "@/lib/settings-context";
 import type { PriorityTier, Routine } from "@/lib/types";
@@ -23,6 +24,9 @@ const TOOL_ACTIVITY: Record<string, string> = {
 	exercise_rankings: "Checking exercise rankings",
 	exercise_details: "Reading form cues",
 	set_exercise_preference: "Saving your preference",
+	training_summary: "Reading your training history",
+	exercise_progress: "Checking an exercise's progress",
+	muscle_progress: "Checking a muscle's volume",
 };
 
 function describeError(error: unknown): string {
@@ -53,18 +57,21 @@ export function useCoach({
 	routine,
 	setRoutine,
 	priorities,
+	getProgress,
 }: {
 	routine: Routine;
 	setRoutine: (routine: Routine) => void;
 	priorities: Partial<Record<PriorityTier, string[]>>;
+	/** The latest training summary from Progress, read when a message is sent. */
+	getProgress?: () => ProgressSummary | null;
 }) {
 	const { claudeApiKey, defaults } = useSettings();
 	const { exercises, getExercise, preferences, setPreferences } = useExercises();
 	const [messages, setMessages] = useState<ChatMessage[]>([]);
 	const [history, setHistory] = useState<Anthropic.Beta.BetaMessageParam[]>([]);
 	const [draft, setDraft] = useState<Routine | null>(null);
-	// Where the draft came from: this chat, or Claude in claude.ai via the connector.
-	const [draftSource, setDraftSource] = useState<"chat" | "connector" | null>(null);
+	// Where the draft came from: this chat, Claude in claude.ai via the connector, or a Progress insight.
+	const [draftSource, setDraftSource] = useState<"chat" | "connector" | "insight" | null>(null);
 	const [pendingChanges, setPendingChanges] = useState<string[]>([]);
 	const [undoRoutine, setUndoRoutine] = useState<Routine | null>(null);
 	const [busy, setBusy] = useState(false);
@@ -82,7 +89,7 @@ export function useCoach({
 	const send = useCallback(
 		async (text: string) => {
 			if (!client || busy || !text.trim()) return;
-			const ctx: CoachContext = { exercises, getExercise, defaults, priorities, preferences };
+			const ctx: CoachContext = { exercises, getExercise, defaults, priorities, preferences, progress: getProgress?.() ?? null };
 			const controller = new AbortController();
 			abortRef.current = controller;
 			setBusy(true);
@@ -161,6 +168,13 @@ export function useCoach({
 		setPendingChanges(changes);
 	}, []);
 
+	/** Shows a change suggested by a Progress insight for review. */
+	const proposeDraft = useCallback((next: Routine, changes: string[]) => {
+		setDraft(next);
+		setDraftSource("insight");
+		setPendingChanges(changes);
+	}, []);
+
 	const undo = useCallback(() => {
 		if (!undoRoutine) return;
 		setRoutine(undoRoutine);
@@ -185,6 +199,7 @@ export function useCoach({
 		draft,
 		draftSource,
 		showDraft,
+		proposeDraft,
 		/** Lets the user keep editing the draft by hand before applying it. */
 		setDraft,
 		pendingChanges,
