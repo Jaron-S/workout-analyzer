@@ -6,6 +6,7 @@ import { Wordmark } from "@/components/brand";
 import { CoachPanel } from "@/components/coach-panel";
 import { CommandMenu } from "@/components/command-menu";
 import { ExerciseRankingsDialog } from "@/components/exercise-rankings-dialog";
+import { GymManePushDialog } from "@/components/gymmane-push-dialog";
 import { HevyPushDialog } from "@/components/hevy-push-dialog";
 import { PrioritySettings } from "@/components/priority-settings";
 import { ImportDialog } from "@/components/import-dialog";
@@ -44,6 +45,7 @@ import { useExercises } from "@/lib/exercise-context";
 import { useHevy } from "@/lib/hevy-context";
 import { analyzePriorities } from "@/lib/priority-analysis";
 import { useSettings } from "@/lib/settings-context";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { decodeRoutine } from "@/lib/share";
 import { loadPriorities, loadRoutine, savePriorities, saveRoutine } from "@/lib/storage";
 import { buildSuggestions } from "@/lib/suggestions";
@@ -87,7 +89,7 @@ type View = "builder" | "analysis";
 export function Home({ sharedCode }: { sharedCode?: string }) {
 	const { user, signOut, isConfigured } = useAuth();
 	const { client: hevyClient } = useHevy();
-	const { claudeApiKey } = useSettings();
+	const { claudeApiKey, pushTarget } = useSettings();
 	const { exercises, getExercise, preferences } = useExercises();
 	const router = useRouter();
 
@@ -185,12 +187,16 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 		"Add an Anthropic API key",
 		"Claude uses your own key, which you can add in Settings."
 	);
-	const pushToHevy = needsKey(
-		Boolean(hevyClient),
+	// GymMane needs no key: the push is a file the user saves into its sync folder.
+	const push = needsKey(
+		pushTarget === "gymmane" || Boolean(hevyClient),
 		() => setShowPush(true),
 		"Connect Hevy first",
-		"Add your Hevy API key in Settings to push routines."
+		"Add your Hevy API key in Settings to push routines, or switch pushing to GymMane."
 	);
+	// The push setting comes from localStorage, so the label waits for hydration to avoid a mismatch.
+	const hydrated = useHydrated();
+	const pushLabel = hydrated && pushTarget === "gymmane" ? "Push to GymMane" : "Push to Hevy";
 
 	const addExercise = (dayId: string, exerciseId: string, sets = 3) => {
 		setShownRoutine({
@@ -237,14 +243,14 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 						<IconButton label="Share routine" onClick={() => setShowShare(true)} icon={Share2} />
 						<Button
 							size="sm"
-							onClick={pushToHevy}
+							onClick={push}
 							disabled={Boolean(coach.draft)}
 							title={coach.draft ? "Apply or discard Claude's changes first" : undefined}
-							aria-label="Push to Hevy"
+							aria-label={pushLabel}
 							className="max-sm:w-9 max-sm:px-0"
 						>
 							<Upload className="h-4 w-4" />
-							<span className="hidden sm:inline">Push to Hevy</span>
+							<span className="hidden sm:inline">{pushLabel}</span>
 						</Button>
 						{(user || isConfigured) && (
 							<DropdownMenu>
@@ -381,7 +387,11 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 				onImport={importRoutine}
 				onConnectHevy={() => setShowSettings(true)}
 			/>
-			<HevyPushDialog open={showPush} onOpenChange={setShowPush} routine={routine} setRoutine={setRoutine} />
+			{pushTarget === "gymmane" ? (
+				<GymManePushDialog open={showPush} onOpenChange={setShowPush} routine={routine} setRoutine={setRoutine} />
+			) : (
+				<HevyPushDialog open={showPush} onOpenChange={setShowPush} routine={routine} setRoutine={setRoutine} />
+			)}
 			<SavedRoutinesModal
 				open={showSavedRoutines}
 				onOpenChange={setShowSavedRoutines}
@@ -394,7 +404,8 @@ export function Home({ sharedCode }: { sharedCode?: string }) {
 				routine={shownRoutine}
 				actions={{
 					askClaude,
-					pushToHevy,
+					push,
+					pushLabel,
 					share: () => setShowShare(true),
 					importRoutine: () => setShowImport(true),
 					openSettings: () => setShowSettings(true),

@@ -20,7 +20,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 export interface CommandActions {
 	askClaude: () => void;
-	pushToHevy: () => void;
+	push: () => void;
+	/** "Push to Hevy" or "Push to GymMane", following the push setting. */
+	pushLabel: string;
 	share: () => void;
 	importRoutine: () => void;
 	openSettings: () => void;
@@ -132,9 +134,9 @@ export function CommandMenu({
 								<Sparkles />
 								Ask Claude
 							</CommandItem>
-							<CommandItem onSelect={() => run(actions.pushToHevy)}>
+							<CommandItem onSelect={() => run(actions.push)}>
 								<Upload />
-								Push to Hevy
+								{actions.pushLabel}
 							</CommandItem>
 							<CommandItem onSelect={() => run(actions.share)}>
 								<Share2 />

@@ -84,14 +84,25 @@ export interface HevyLink {
   pushedAt: string
 }
 
+/** What was last sent to GymMane, so days removed since can be archived there. */
+export interface GymManeLink {
+  /** SetSmith day ID -> the day's name when last pushed. */
+  days: Record<string, string>
+  pushedAt: string
+}
+
 export interface Routine {
   id: string
   name: string
   days: WorkoutDay[]
   hevy?: HevyLink
+  gymmane?: GymManeLink
 }
 
 export type WeightUnit = "lb" | "kg"
+
+/** Where the Push button sends routines. */
+export type PushTarget = "hevy" | "gymmane"
 
 export interface TrainingDefaults {
   weightUnit: WeightUnit

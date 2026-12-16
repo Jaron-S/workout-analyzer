@@ -1,7 +1,7 @@
 "use client"
 
 import { migrateRoutine } from "./exercise-catalog"
-import type { ExercisePreferences, Routine, PriorityTier, MuscleOverrides, TrainingDefaults } from "./types"
+import type { ExercisePreferences, Routine, PriorityTier, MuscleOverrides, PushTarget, TrainingDefaults } from "./types"
 import type { HevyExerciseTemplate } from "./hevy/client"
 
 const ROUTINE_KEY = "workout-analyzer-routine"
@@ -9,6 +9,7 @@ const PRIORITIES_KEY = "workout-analyzer-priorities"
 const MUSCLE_OVERRIDES_KEY = "workout-analyzer-muscle-overrides"
 const TRAINING_DEFAULTS_KEY = "workout-analyzer-training-defaults"
 const EXERCISE_PREFERENCES_KEY = "workout-analyzer-exercise-preferences"
+const PUSH_TARGET_KEY = "workout-analyzer-push-target"
 // The Hevy key stays on this device: it is never synced to the account.
 const HEVY_API_KEY_KEY = "workout-analyzer-hevy-api-key"
 const HEVY_CUSTOM_EXERCISES_KEY = "workout-analyzer-hevy-custom-exercises"
@@ -107,6 +108,9 @@ export const saveTrainingDefaults = (defaults: TrainingDefaults) =>
   saveJson(TRAINING_DEFAULTS_KEY, defaults, "training defaults")
 export const loadTrainingDefaults = () => loadJson<TrainingDefaults>(TRAINING_DEFAULTS_KEY, "training defaults")
 
+export const savePushTarget = (target: PushTarget) => saveJson(PUSH_TARGET_KEY, target, "push target")
+export const loadPushTarget = () => loadJson<PushTarget>(PUSH_TARGET_KEY, "push target")
+
 /** An empty value removes the key. */
 function saveSecret(key: string, value: string, label: string): void {
   if (typeof window === "undefined") return
@@ -175,6 +179,7 @@ export function clearAllData(): void {
     localStorage.removeItem(MUSCLE_OVERRIDES_KEY)
     localStorage.removeItem(TRAINING_DEFAULTS_KEY)
     localStorage.removeItem(EXERCISE_PREFERENCES_KEY)
+    localStorage.removeItem(PUSH_TARGET_KEY)
     localStorage.removeItem(HEVY_API_KEY_KEY)
     localStorage.removeItem(HEVY_CUSTOM_EXERCISES_KEY)
     localStorage.removeItem(CLAUDE_API_KEY_KEY)

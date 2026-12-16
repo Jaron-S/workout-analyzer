@@ -117,8 +117,8 @@ export function SavedRoutinesModal({
 		if (!user) return;
 
 		try {
-			// The copy must not share the original's Hevy routines.
-			const { hevy: _hevy, ...rest } = JSON.parse(JSON.stringify(routine)) as Routine;
+			// The copy must not share the original's Hevy or GymMane routines.
+			const { hevy: _hevy, gymmane: _gymmane, ...rest } = JSON.parse(JSON.stringify(routine)) as Routine;
 			const copiedRoutine: Routine = {
 				...rest,
 				id: crypto.randomUUID(),

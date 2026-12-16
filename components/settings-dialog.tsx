@@ -22,7 +22,7 @@ import {
 	formatRest,
 	inferDefaultsFromRoutines,
 } from "@/lib/training-defaults";
-import type { RepRange, TrainingDefaults } from "@/lib/types";
+import type { PushTarget, RepRange, TrainingDefaults } from "@/lib/types";
 import { Loader2, Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useState } from "react";
@@ -40,11 +40,13 @@ export function SettingsDialog({ open, onOpenChange }: SettingsDialogProps) {
 				<DialogHeader>
 					<DialogTitle>Settings</DialogTitle>
 					<DialogDescription>
-						Connect Hevy and Claude, and set the defaults used when an exercise has
-						no reps or rest of its own.
+						Choose where routines are pushed, connect Hevy and Claude, and set the
+						defaults used when an exercise has no reps or rest of its own.
 					</DialogDescription>
 				</DialogHeader>
 				<AppearanceSection />
+				<Separator />
+				<PushTargetSection />
 				<Separator />
 				<HevySection />
 				<Separator />
@@ -187,6 +189,39 @@ function HevySection() {
 						</Button>
 					</div>
 				</div>
+			)}
+		</section>
+	);
+}
+
+function PushTargetSection() {
+	const { pushTarget, setPushTarget } = useSettings();
+	return (
+		<section className="space-y-3">
+			<div className="flex items-center justify-between gap-3">
+				<h3 className="font-semibold">Push routines to</h3>
+				<ToggleGroup
+					type="single"
+					variant="outline"
+					size="sm"
+					value={pushTarget}
+					onValueChange={(t) => t && setPushTarget(t as PushTarget)}
+				>
+					<ToggleGroupItem value="hevy" className="px-3">
+						Hevy
+					</ToggleGroupItem>
+					<ToggleGroupItem value="gymmane" className="px-3">
+						GymMane
+					</ToggleGroupItem>
+				</ToggleGroup>
+			</div>
+			{pushTarget === "gymmane" && (
+				<p className="text-sm text-muted-foreground">
+					GymMane never goes online, so Setsmith makes a sync file instead. Save it into the
+					folder GymMane&rsquo;s Auto backup uses (Settings &rsaquo; Data &amp; backup on the
+					phone, or your server&rsquo;s sync folder) and GymMane merges it the next time it
+					opens. Your workouts and other routines are left alone.
+				</p>
 			)}
 		</section>
 	);

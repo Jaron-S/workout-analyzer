@@ -10,7 +10,8 @@
     "sync:hevy": "node --env-file-if-exists=.env.local scripts/sync-hevy-catalog.mjs",
     "build:rankings": "node scripts/build-exercise-rankings.mjs",
     "check:exercises": "node scripts/check-exercises.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:gymmane-map": "node scripts/build-gymmane-map.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",
@@ -51,6 +52,7 @@
     "cmdk": "1.0.4",
     "date-fns": "4.1.0",
     "embla-carousel-react": "8.5.1",
+    "fflate": "^0.8.4",
     "firebase": "^12.6.0",
     "geist": "^1.5.1",
     "input-otp": "1.4.1",

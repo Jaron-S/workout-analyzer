@@ -5,12 +5,14 @@ import { usePersistedState } from "@/hooks/use-persisted-state";
 import { getSettingFromFirebase, saveSettingToFirebase } from "./firebase-storage";
 import {
 	loadClaudeApiKey,
+	loadPushTarget,
 	loadTrainingDefaults,
 	saveClaudeApiKey,
+	savePushTarget,
 	saveTrainingDefaults,
 } from "./storage";
 import { DEFAULT_TRAINING_DEFAULTS } from "./training-defaults";
-import type { TrainingDefaults } from "./types";
+import type { PushTarget, TrainingDefaults } from "./types";
 import type React from "react";
 import { createContext, useContext } from "react";
 
@@ -20,6 +22,9 @@ interface SettingsContextType {
 	/** The user's Anthropic API key, kept only in this browser. Empty when not set. */
 	claudeApiKey: string;
 	setClaudeApiKey: (key: string) => void;
+	/** Where the Push button sends routines: Hevy over its API, or a GymMane sync file. */
+	pushTarget: PushTarget;
+	setPushTarget: (target: PushTarget) => void;
 }
 
 const SettingsContext = createContext<SettingsContextType>({
@@ -27,9 +32,17 @@ const SettingsContext = createContext<SettingsContextType>({
 	setDefaults: () => {},
 	claudeApiKey: "",
 	setClaudeApiKey: () => {},
+	pushTarget: "hevy",
+	setPushTarget: () => {},
 });
 
 const local = { save: saveTrainingDefaults, load: loadTrainingDefaults };
+const pushTargetLocal = { save: savePushTarget, load: loadPushTarget };
+const pushTargetRemote = {
+	save: (userId: string, value: PushTarget) => saveSettingToFirebase(userId, "pushTarget", value),
+	load: (userId: string) => getSettingFromFirebase<PushTarget>(userId, "pushTarget"),
+};
+
 const remote = {
 	save: (userId: string, value: TrainingDefaults) =>
 		saveSettingToFirebase(userId, "trainingDefaults", value),
@@ -49,8 +62,16 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 		saveClaudeApiKey,
 		loadClaudeApiKey
 	);
+	const [pushTarget, setPushTarget] = useAccountSyncedState<PushTarget>(
+		"pushTarget",
+		"hevy",
+		pushTargetLocal,
+		pushTargetRemote
+	);
 	return (
-		<SettingsContext.Provider value={{ defaults, setDefaults, claudeApiKey, setClaudeApiKey }}>
+		<SettingsContext.Provider
+			value={{ defaults, setDefaults, claudeApiKey, setClaudeApiKey, pushTarget, setPushTarget }}
+		>
 			{children}
 		</SettingsContext.Provider>
 	);
