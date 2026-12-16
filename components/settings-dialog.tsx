@@ -1,5 +1,6 @@
 "use client";
 
+import { GymManeBridgeSettings } from "@/components/gymmane-bridge-settings";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -216,12 +217,14 @@ function PushTargetSection() {
 				</ToggleGroup>
 			</div>
 			{pushTarget === "gymmane" && (
-				<p className="text-sm text-muted-foreground">
-					GymMane never goes online, so Setsmith makes a sync file instead. Save it into the
-					folder GymMane&rsquo;s Auto backup uses (Settings &rsaquo; Data &amp; backup on the
-					phone, or your server&rsquo;s sync folder) and GymMane merges it the next time it
-					opens. Your workouts and other routines are left alone.
-				</p>
+				<>
+					<p className="text-sm text-muted-foreground">
+						GymMane never goes online, so Setsmith hands it a sync file through the folder its
+						Auto backup uses (Settings &rsaquo; Data &amp; backup), and GymMane merges it the next
+						time it opens. Your workouts and other routines are left alone.
+					</p>
+					<GymManeBridgeSettings />
+				</>
 			)}
 		</section>
 	);

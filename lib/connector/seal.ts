@@ -10,7 +10,9 @@ export type Sealed =
 	| { t: "client"; redirectUris: string[]; name: string }
 	| { t: "code"; rt: string; uid: string; clientId: string; redirectUri: string; challenge: string; exp: number }
 	| { t: "access"; rt: string; uid: string; exp: number }
-	| { t: "refresh"; rt: string; uid: string; clientId: string };
+	| { t: "refresh"; rt: string; uid: string; clientId: string }
+	// The GymMane bridge's long-lived token; `id` must match the user's gymmaneBridge setting, so making a new one revokes it.
+	| { t: "bridge"; rt: string; uid: string; id: string };
 
 function key(): Buffer {
 	const secret = process.env.SETSMITH_CONNECTOR_SECRET;

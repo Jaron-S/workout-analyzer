@@ -11,12 +11,23 @@ import {
 } from "@/components/ui/dialog";
 import { useAuth } from "@/lib/auth-context";
 import { useExercises } from "@/lib/exercise-context";
-import { saveRoutineToFirebase } from "@/lib/firebase-storage";
+import { saveRoutineToFirebase, saveSettingToFirebase } from "@/lib/firebase-storage";
+import {
+	BRIDGE_SETTING,
+	bridgeOnline,
+	newPushRequest,
+	PUSH_SETTING,
+	type BridgeInfo,
+	type PushRequest,
+} from "@/lib/gymmane/bridge";
 import { buildGymManeExport, gymmaneZip, type GymManeExport } from "@/lib/gymmane/build";
+import { useLiveSetting } from "@/lib/gymmane/use-live-setting";
 import { useSettings } from "@/lib/settings-context";
 import type { Routine } from "@/lib/types";
-import { CheckCircle2, Download, Share } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
+import { CheckCircle2, Download, Loader2, Send, Share } from "lucide-react";
 import { useMemo, useState } from "react";
+import { toast } from "sonner";
 
 interface GymManePushDialogProps {
 	open: boolean;
@@ -40,11 +51,16 @@ function download(file: File) {
 const canShareFile = (file: File) =>
 	typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] });
 
+type Sent = { kind: "bridge"; id: string } | { kind: "file"; fileName: string };
+
 export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: GymManePushDialogProps) {
 	const { user } = useAuth();
 	const { getExercise } = useExercises();
 	const { defaults } = useSettings();
-	const [saved, setSaved] = useState<GymManeExport | null>(null);
+	const bridge = useLiveSetting<BridgeInfo>(BRIDGE_SETTING, open);
+	const push = useLiveSetting<PushRequest>(PUSH_SETTING, open);
+	const [sent, setSent] = useState<Sent | null>(null);
+	const [sending, setSending] = useState(false);
 
 	// Rebuilt each time the dialog opens, so the file's timestamp is current.
 	const exp = useMemo(
@@ -52,9 +68,9 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 		[open, routine, getExercise, defaults]
 	);
 	const file = useMemo(() => (exp ? fileOf(exp) : null), [exp]);
+	const useBridge = Boolean(user && bridge);
 
 	const remember = (done: GymManeExport) => {
-		setSaved(done);
 		const updated = { ...routine, gymmane: done.link };
 		setRoutine((r) => ({ ...r, gymmane: done.link }));
 		// Signed-in users get the link saved, so every device archives the same days.
@@ -63,10 +79,26 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 		}
 	};
 
+	const handlePush = async () => {
+		if (!exp || !user) return;
+		setSending(true);
+		try {
+			const request = newPushRequest(routine.name, exp);
+			await saveSettingToFirebase(user.uid, PUSH_SETTING, request);
+			remember(exp);
+			setSent({ kind: "bridge", id: request.id });
+		} catch (e) {
+			toast.error("Couldn't push", { description: e instanceof Error ? e.message : String(e) });
+		} finally {
+			setSending(false);
+		}
+	};
+
 	const handleDownload = () => {
 		if (!exp || !file) return;
 		download(file);
 		remember(exp);
+		setSent({ kind: "file", fileName: exp.fileName });
 	};
 
 	const handleShare = async () => {
@@ -74,18 +106,21 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 		try {
 			await navigator.share({ files: [file], title: file.name });
 			remember(exp);
+			setSent({ kind: "file", fileName: exp.fileName });
 		} catch (e) {
 			// Closing the share sheet is not an error worth showing.
-			if (!(e instanceof DOMException && e.name === "AbortError")) download(file);
+			if (!(e instanceof DOMException && e.name === "AbortError")) handleDownload();
 		}
 	};
 
 	const close = (o: boolean) => {
-		if (!o) setSaved(null);
+		if (!o) setSent(null);
 		onOpenChange(o);
 	};
 
 	const summary = exp?.summary;
+	const canSend = Boolean(summary && summary.days.length + summary.archived.length > 0);
+	const delivered = sent?.kind === "bridge" && push?.id === sent.id ? push.delivered : undefined;
 
 	return (
 		<Dialog open={open} onOpenChange={close}>
@@ -97,7 +132,7 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 					</DialogDescription>
 				</DialogHeader>
 
-				{summary && !saved && (
+				{summary && !sent && (
 					<div className="space-y-3 text-sm">
 						{summary.days.length === 0 ? (
 							<p>Add some exercises first: days without exercises aren&rsquo;t sent.</p>
@@ -107,9 +142,7 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 								{summary.days.length > 1 ? "s" : ""}: {summary.days.join(", ")}.
 							</p>
 						)}
-						{summary.archived.length > 0 && (
-							<p>Archives days you removed: {summary.archived.join(", ")}.</p>
-						)}
+						{summary.archived.length > 0 && <p>Archives days you removed: {summary.archived.join(", ")}.</p>}
 						{summary.skipped.length > 0 && (
 							<p className="text-muted-foreground">Skipped (no exercises): {summary.skipped.join(", ")}</p>
 						)}
@@ -119,22 +152,73 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 								{summary.custom.length > 1 ? "they are added as custom exercises" : "it is added as a custom exercise"}.
 							</p>
 						)}
-						<Steps fileName={exp!.fileName} />
+						{useBridge ? (
+							<BridgeNote bridge={bridge!} />
+						) : (
+							<>
+								<FileSteps fileName={exp!.fileName} />
+								<p className="text-muted-foreground">
+									Tired of moving files? Set up automatic delivery in Settings &rsaquo; Push routines to.
+								</p>
+							</>
+						)}
 					</div>
 				)}
 
-				{saved && (
+				{sent?.kind === "bridge" && (
+					<div className="space-y-2 text-sm">
+						{delivered ? (
+							<>
+								<p className="flex items-center gap-2 font-medium">
+									<CheckCircle2 className="h-4 w-4 text-status-optimal" />
+									Delivered to GymMane&rsquo;s folder.
+								</p>
+								<p className="text-muted-foreground">
+									Open GymMane, or tap Auto backup &rsaquo; Sync now, to see it. A GymMane server picks it up within
+									15 seconds.
+								</p>
+							</>
+						) : (
+							<>
+								<p className="flex items-center gap-2 font-medium">
+									<Loader2 className="h-4 w-4 animate-spin" />
+									Sent. Waiting for your bridge to deliver it&hellip;
+								</p>
+								{!bridgeOnline(bridge ?? null) && (
+									<p className="text-muted-foreground">
+										Your bridge hasn&rsquo;t checked in lately; it delivers the push as soon as it&rsquo;s back.
+										You can close this.
+									</p>
+								)}
+							</>
+						)}
+					</div>
+				)}
+
+				{sent?.kind === "file" && (
 					<div className="space-y-3 text-sm">
 						<p className="flex items-center gap-2 font-medium">
 							<CheckCircle2 className="h-4 w-4 text-status-optimal" />
 							File ready. Now put it in GymMane&rsquo;s sync folder.
 						</p>
-						<Steps fileName={saved.fileName} />
+						<FileSteps fileName={sent.fileName} />
 					</div>
 				)}
 
 				<DialogFooter className="gap-2">
-					{!saved && summary && summary.days.length + summary.archived.length > 0 && (
+					{!sent && canSend && useBridge && (
+						<>
+							<Button variant="ghost" onClick={handleDownload}>
+								<Download className="h-4 w-4" />
+								Download instead
+							</Button>
+							<Button onClick={handlePush} disabled={sending}>
+								{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+								Push
+							</Button>
+						</>
+					)}
+					{!sent && canSend && !useBridge && (
 						<>
 							{file && canShareFile(file) && (
 								<Button variant="outline" onClick={handleShare}>
@@ -148,7 +232,7 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 							</Button>
 						</>
 					)}
-					{saved && (
+					{sent && (
 						<Button variant="outline" onClick={() => close(false)}>
 							Close
 						</Button>
@@ -159,7 +243,21 @@ export function GymManePushDialog({ open, onOpenChange, routine, setRoutine }: G
 	);
 }
 
-function Steps({ fileName }: { fileName: string }) {
+function BridgeNote({ bridge }: { bridge: BridgeInfo }) {
+	if (bridgeOnline(bridge)) {
+		return <p className="text-muted-foreground">Your bridge drops it into GymMane&rsquo;s folder within seconds.</p>;
+	}
+	return (
+		<p className="text-status-maintain">
+			{bridge.lastSeen
+				? `Your bridge last checked in ${formatDistanceToNow(new Date(bridge.lastSeen))} ago.`
+				: "Your bridge hasn't checked in yet."}{" "}
+			The push waits in your account until it does.
+		</p>
+	);
+}
+
+function FileSteps({ fileName }: { fileName: string }) {
 	return (
 		<ol className="list-decimal space-y-1 pl-5 text-muted-foreground">
 			<li>
